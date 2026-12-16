@@ -1,0 +1,20 @@
+name: pull requests
+# The public repository only receives published versions of tpfn (one commit
+# per version), so pull requests there are closed with a pointer to the email
+# address for bug reports and requests.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+permissions:
+  pull-requests: write
+jobs:
+  close:
+    if: github.repository == 'tapfuncojp/tapfun-cli'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr close "$PR" -R "$REPO" --comment "Thank you. This repository only receives the published versions of tpfn, so pull requests are not merged here. Please email bug reports and requests to oss@tapfun.co.jp. For vulnerabilities, see SECURITY.md."

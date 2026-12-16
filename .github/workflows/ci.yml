@@ -1,0 +1,75 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 3 * * 1'   # weekly, for new vulnerabilities in dependencies
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go version
+      - run: go vet ./...
+      - run: go test ./...
+      - if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)"
+      - if: runner.os == 'Linux'
+        name: THIRD_PARTY_LICENSES is up to date (go run ./internal/tools/licenses > THIRD_PARTY_LICENSES)
+        run: go run ./internal/tools/licenses | diff -u THIRD_PARTY_LICENSES -
+  commit-identity:
+    # Commits are made as the company (TapFun <oss@tapfun.co.jp>), never as a
+    # person. Pull requests from forks are not checked.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Commits are authored and committed by TapFun <oss@tapfun.co.jp>
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            range="$BASE..$HEAD"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          else
+            range="$AFTER"   # a new or force-pushed branch: check all of it
+          fi
+          ok='^[0-9a-f]+ (TapFun <oss@tapfun\.co\.jp>|dependabot\[bot\] <[^>]*>) / (TapFun <oss@tapfun\.co\.jp>|GitHub <noreply@github\.com>)$'
+          bad=$(git log --format='%h %an <%ae> / %cn <%ce>' "$range" | grep -Ev "$ok" || true)
+          if [ -n "$bad" ]; then
+            echo "::error::These commits are not made as TapFun <oss@tapfun.co.jp>. Rewrite them before they reach main."
+            echo "$bad"
+            exit 1
+          fi
+          echo "checked $(git rev-list --count "$range") commit(s) in $range"
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same Go as the release builds (the toolchain line of go.mod), so that
+      # vulnerabilities in the standard library of the shipped binaries are found.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go version
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

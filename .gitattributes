@@ -1,0 +1,7 @@
+* text=auto
+
+# Not sent to the public repository (tapfuncojp/tapfun-cli): the publish
+# workflow makes the version commit from `git archive`, which leaves these out.
+/.github/workflows/publish.yml export-ignore
+/.github/dependabot.yml export-ignore
+/.githooks export-ignore

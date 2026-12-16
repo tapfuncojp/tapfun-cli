@@ -1,0 +1,62 @@
+version: 2
+project_name: tpfn
+before:
+  hooks:
+    - go mod tidy
+builds:
+  - main: ./cmd/tpfn
+    binary: tpfn
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/tapfuncojp/tapfun-cli/internal/version.Version={{.Tag}}
+      - -X github.com/tapfuncojp/tapfun-cli/internal/version.Commit={{.FullCommit}}
+      - -X github.com/tapfuncojp/tapfun-cli/internal/version.Date={{.CommitDate}}
+    mod_timestamp: '{{ .CommitTimestamp }}'
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - THIRD_PARTY_LICENSES
+      - README.md
+      - README.ja.md
+checksum:
+  name_template: checksums.txt
+# macOS: sign with the Developer ID Application certificate and notarize with Apple (quill, runs on Linux).
+# Skipped until the secrets are set (see AGENTS.md).
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: '{{ .Env.MACOS_SIGN_P12 }}'
+        password: '{{ .Env.MACOS_SIGN_PASSWORD }}'
+      notarize:
+        issuer_id: '{{ .Env.MACOS_NOTARY_ISSUER_ID }}'
+        key_id: '{{ .Env.MACOS_NOTARY_KEY_ID }}'
+        key: '{{ .Env.MACOS_NOTARY_KEY }}'
+        wait: true
+        timeout: 20m
+signs:
+  # Keyless: cosign signs checksums.txt with the release workflow's GitHub OIDC identity (no key to manage).
+  # Verify with cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp ... (README.md).
+  - cmd: cosign
+    artifacts: checksum
+    signature: '${artifact}.sigstore.json'
+    args:
+      - sign-blob
+      - --bundle=${signature}
+      - ${artifact}
+      - --yes
+changelog:
+  sort: asc
+release:
+  draft: false
+  prerelease: auto
