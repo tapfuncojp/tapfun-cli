@@ -50,7 +50,18 @@ Windows（PowerShell）では、ハッシュを `checksums.txt` のその zip �
 Select-String tpfn_<バージョン>_windows_<arch>.zip checksums.txt
 ```
 
-macOS と Windows のバイナリは、まだコード署名していません。ダウンロードした `tpfn` を macOS が開かないときは `xattr -d com.apple.quarantine tpfn` を、ダウンロードした `tpfn.exe` が Windows に止められたときは PowerShell で `Unblock-File tpfn.exe` を実行してください。
+macOS のバイナリは、TapFun の Developer ID で署名し、Apple の公証を受けています。署名は `codesign` で確かめられます。
+
+```bash
+codesign --verify --strict --verbose=2 tpfn
+codesign -dv --verbose=4 tpfn 2>&1 | grep -E '^(Authority|TeamIdentifier)='
+```
+
+1 つ目のコマンドは `valid on disk` と `satisfies its Designated Requirement` を出します。2 つ目の出力には `Authority=Developer ID Application: TapFun K.K. (4CDC6AR642)` と `TeamIdentifier=4CDC6AR642` が含まれます。
+
+これらのコマンドで確かめられるのは署名で、公証ではありません。公証は、ダウンロードした `tpfn` を初めて実行するときに Gatekeeper が確かめます。`tpfn` のような単体のバイナリには公証のチケットを添付（ステープル）できないので、Gatekeeper はチケットをオンラインで探します。初めての実行は、インターネットにつながった状態で行ってください。v0.1.0 の macOS のバイナリは署名していません。
+
+Windows のバイナリは、まだ Authenticode の署名をしていません。ダウンロードした `tpfn.exe` が Windows に止められたときは、PowerShell で `Unblock-File tpfn.exe` を実行してください。
 
 ## はじめかた
 

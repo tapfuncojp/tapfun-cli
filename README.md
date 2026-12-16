@@ -50,7 +50,18 @@ On Windows (PowerShell), compare the hash with the line for the zip in `checksum
 Select-String tpfn_<version>_windows_<arch>.zip checksums.txt
 ```
 
-The macOS and Windows binaries are not code-signed yet. If macOS will not open a downloaded `tpfn`, run `xattr -d com.apple.quarantine tpfn`; if Windows blocks a downloaded `tpfn.exe`, run `Unblock-File tpfn.exe` in PowerShell.
+The macOS binaries are signed with TapFun's Developer ID and notarized by Apple. Check the signature with `codesign`:
+
+```bash
+codesign --verify --strict --verbose=2 tpfn
+codesign -dv --verbose=4 tpfn 2>&1 | grep -E '^(Authority|TeamIdentifier)='
+```
+
+The first command prints `valid on disk` and `satisfies its Designated Requirement`. The output of the second includes `Authority=Developer ID Application: TapFun K.K. (4CDC6AR642)` and `TeamIdentifier=4CDC6AR642`.
+
+These commands check the signature, not the notarization. Gatekeeper checks the notarization when you first run a downloaded `tpfn`. A notarization ticket cannot be stapled to a standalone binary like `tpfn`, so Gatekeeper looks for the ticket online: run it for the first time while connected to the internet. The macOS binaries of v0.1.0 are not signed.
+
+The Windows binary is not Authenticode-signed yet. If Windows blocks a downloaded `tpfn.exe`, run `Unblock-File tpfn.exe` in PowerShell.
 
 ## Quick start
 

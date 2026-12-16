@@ -72,13 +72,17 @@ Versions are made in the development repository and published to the public one 
    - tags it `v1.2.3` in the public repository (and tags the source commit here)
 3. The tag starts the **release** workflow of the public repository (it runs only there), which:
    - builds with GoReleaser; the release is created as a draft, filled, then published, and is immutable afterwards
-   - signs and notarizes the macOS binaries when the macOS secrets (below) are set; without them it releases them unsigned, with a warning
+   - signs and notarizes the macOS binaries with the macOS secrets (below). If they are missing, it still releases them, unsigned, with a warning, and README.md (Verify a download) no longer matches the release
    - signs `checksums.txt` with cosign, keyless (`checksums.txt.sigstore.json`)
    - attaches build provenance (`actions/attest-build-provenance`)
 
+   If the tag does not start the release workflow (GitHub did not deliver the push event; it happened with v0.1.0, the push that brought the workflows), run **push tag again** with the version. It pushes the same tag again with the deploy key, and refuses a version that already has a release.
+
 The public repository accepts pushes to `main` and `v*` tags only from the publish deploy key (`PUBLIC_REPO_DEPLOY_KEY` here); its other workflow (`pull-requests.yml`) closes pull requests with a pointer to the email address. Release only after it is public (the release workflow stops otherwise: keyless signatures and provenance name the repository in public logs).
 
-The Windows binary is not Authenticode-signed yet, and the macOS binaries are not signed until the secrets below are set. README.md (Verify a download) says so; change it in the version that starts signing them.
+The macOS binaries are signed as `Developer ID Application: TapFun K.K. (4CDC6AR642)`. The certificate expires on 2028-01-15: renew it before then and replace `MACOS_SIGN_P12` and `MACOS_SIGN_PASSWORD`. README.md (Verify a download) names this identity and team ID in its `codesign` check; change it if they change.
+
+The Windows binary is not Authenticode-signed yet. README.md (Verify a download) says so; change it in the version that starts signing it.
 
 Secrets for macOS, in the public repository's `release` environment:
 
