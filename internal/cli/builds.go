@@ -47,7 +47,7 @@ func buildsCheckCmd(g *Globals) *cobra.Command {
 		Short: "Check a build zip on this computer before uploading it",
 		Long: `Check a build zip with the same rules as the Publisher Console and the TapFun uploader:
 one top folder, <folder>/<exe> present (as the app is set up), ASCII names up to the exe,
-no encryption, 5 MB or more. Nothing is uploaded.
+other names in UTF-8, no encryption, 5 MB or more. Nothing is uploaded.
 
 With --app (and a login), the app's folder, exe and type are read from TapFun.
 Without it, pass --folder and --exe, or let tpfn only do the general checks.

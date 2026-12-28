@@ -2,6 +2,11 @@
 
 Each version is published to this repository as one commit; its section below is the commit message and the release notes.
 
+## v0.1.2
+
+- `tpfn builds check` and `tpfn builds upload` now stop when a file name in the zip is not UTF-8 (`non_utf8`; it was a warning): such names are garbled in the cloud and the game cannot find the files. The zip feature built into Japanese Windows and 7-Zip with its default settings write Shift_JIS names; with 7-Zip, use `7z a -mcu=on`. For Ubitus apps it is still a warning.
+- `non_utf8` is no longer reported for names that are fine (a zip made on macOS, or a name with `~`).
+
 ## v0.1.1
 
 - The macOS binaries are now signed with TapFun's Developer ID and notarized by Apple. How to check them: README, "Verify a download".

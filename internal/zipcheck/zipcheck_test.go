@@ -63,6 +63,44 @@ func TestBadZip(t *testing.T) {
 	}
 }
 
+func TestFileNameEncoding(t *testing.T) {
+	const sjis = "MyGame/\x89\xb9\x8ay.ogg" // 音楽.ogg in Shift_JIS, as Windows' built-in zip writes it
+	for _, c := range []struct {
+		title, name string
+		noFlag, bad bool
+	}{
+		{"ASCII", "MyGame/a~b.ogg", true, false},
+		{"UTF-8 with the flag", "MyGame/音楽.ogg", false, false},
+		{"Shift_JIS without the flag", sjis, true, true},
+		{"UTF-8 without the flag, as macOS writes it", "MyGame/音楽.ogg", true, false},
+	} {
+		var buf bytes.Buffer
+		w := zip.NewWriter(&buf)
+		exe, _ := w.CreateHeader(&zip.FileHeader{Name: "MyGame/MyGame.exe", Method: zip.Store})
+		exe.Write(bytes.Repeat([]byte{1}, MinSize))
+		if _, err := w.CreateHeader(&zip.FileHeader{Name: c.name, NonUTF8: c.noFlag}); err != nil {
+			t.Fatal(err)
+		}
+		w.Close()
+		p := filepath.Join(t.TempDir(), "build.zip")
+		if err := os.WriteFile(p, buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r, err := Check(p, Options{Type: "car", Folder: "MyGame", Exe: "MyGame.exe"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if codes(r)["non_utf8"] != c.bad || r.OK == c.bad {
+			t.Errorf("%s: errors %+v", c.title, r.Errors)
+		}
+		// Not checked how Ubitus extracts these names: only a warning there.
+		r, _ = Check(p, Options{Type: "ubitus", Folder: "MyGame", Exe: "MyGame.exe"})
+		if !r.OK || (len(r.Warnings) > 0) != c.bad {
+			t.Errorf("%s (ubitus): errors %+v, warnings %+v", c.title, r.Errors, r.Warnings)
+		}
+	}
+}
+
 func TestSmallZipWithoutExe(t *testing.T) {
 	p := makeZip(t, map[string]int{"Game/data.bin": 10})
 	r, _ := Check(p, Options{})

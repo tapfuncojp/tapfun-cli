@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -94,14 +95,16 @@ func Check(file string, opt Options) (*Report, error) {
 
 	var files []entry
 	junk := map[string]bool{}
-	nonUTF8 := false
+	nonUTF8 := []string{}
 	for _, f := range zr.File {
 		name := strings.ReplaceAll(f.Name, `\`, "/")
 		if f.Flags&0x1 != 0 || f.Method == 99 {
 			bad("encrypted", "the zip is password-protected or encrypted (%s)", name)
 		}
-		if f.NonUTF8 || !utf8.ValidString(name) {
-			nonUTF8 = true
+		// The cloud reads names as UTF-8 whether or not the zip marks them as
+		// UTF-8, so this does not look at the flag (f.NonUTF8).
+		if !utf8.ValidString(f.Name) {
+			nonUTF8 = append(nonUTF8, strings.Trim(strconv.QuoteToASCII(name), `"`))
 		}
 		parts := strings.Split(name, "/")
 		isJunk := false
@@ -123,8 +126,12 @@ func Check(file string, opt Options) (*Report, error) {
 	if len(junk) > 0 {
 		warn("junk", "the zip contains files that are not needed: %s", listShort(keys(junk)))
 	}
-	if nonUTF8 {
-		warn("non_utf8", "some file names are not UTF-8 (they may be garbled on Windows)")
+	if len(nonUTF8) > 0 {
+		add := bad
+		if opt.Type == "ubitus" {
+			add = warn
+		}
+		add("non_utf8", "these file names are not UTF-8: %s; they are garbled in the cloud and the game cannot find the files. Zip again with UTF-8 names (7-Zip: 7z a -mcu=on MyGame.zip MyGame). The zip feature built into Japanese Windows writes Shift_JIS names", listShort(nonUTF8))
 	}
 
 	tops := map[string]bool{}
